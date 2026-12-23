@@ -134,8 +134,9 @@ button{cursor:pointer}
 .n.d0.sel .root-bg{stroke:var(--ink);stroke-width:3}
 .pulse{fill:none;stroke:var(--good);stroke-width:3;transform-box:fill-box;transform-origin:center;animation:pulse .9s ease-out forwards}
 @keyframes pulse{from{transform:scale(.4);opacity:.9}to{transform:scale(2.6);opacity:0}}
-.reviewing .n:not(.focus):not(.d0){opacity:.22}
+.reviewing .n:not(.focus):not(.near):not(.d0){opacity:.22}
 .reviewing .e{opacity:.15}
+.reviewing .n.d0.focus .root-bg{stroke:var(--ink);stroke-width:3}
 .reviewing .n.focus .card{stroke:var(--ink);stroke-width:2.6}
 
 /* inline editor */
@@ -209,6 +210,10 @@ select.inp{max-width:100%}
 .sw.on{border-color:var(--ink)}
 .hist{display:grid;gap:8px}
 .hist div{font-size:13px;border-left:2px solid var(--line);padding-left:10px}
+.refl{border-left:3px solid hsl(var(--h) 55% 50%);padding-left:12px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.5}
+.refl b{display:block}
+.refl.whole{border-color:var(--accent);font-size:16px}
+.hist div{white-space:pre-wrap}
 .hist b{font-family:var(--f-mono);font-size:11px;font-weight:500;color:var(--faint);display:block}
 .in-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:8px;border-top:1px solid var(--line)}
 .confirm{display:grid;gap:8px;background:color-mix(in oklab,var(--bad) 10%,var(--surface));border:1px solid color-mix(in oklab,var(--bad) 40%,var(--line));border-radius:10px;padding:10px 12px;font-size:13px}
@@ -566,13 +571,14 @@ function nodeInner(id,dep,s){
   return o;
 }
 function syncNodes(){
+  const near=reviewNear();
   const g=$('#gNodes'); const seen=new Set();
   const ids=Object.keys(M.nodes).sort((a,b)=>(L.d[b]??0)-(L.d[a]??0));
   for(const id of ids){
     const dep=L.d[id]; if(dep==null) continue; seen.add(id);
     let el=nodeEls[id]; if(!el){ el=document.createElementNS('http://www.w3.org/2000/svg','g'); el.dataset.id=id; nodeEls[id]=el; }
     const n=M.nodes[id], h=hueOf(M,id);
-    el.setAttribute('class',`n d${Math.min(dep,3)} s-${n.status} k-${n.kind}${sel===id?' sel':''}${review&&review.ids[review.i]===id?' focus':''}`);
+    el.setAttribute('class',`n d${Math.min(dep,3)} s-${n.status} k-${n.kind}${sel===id?' sel':''}${review&&review.ids[review.i]===id?' focus':''}${near.has(id)?' near':''}`);
     el.style.setProperty('--h',h);
     const a=ST.agg[id]; const sig=JSON.stringify([n.title,n.status,n.kind,n.current,n.target,n.unit,n.dir,n.start,n.consistency,n.carried,n.flag,dep,a&&[a.items,a.score],dep===0&&[ST.all.items,ST.all.score,M.year]]);
     if(nodeSig[id]!==sig){
@@ -832,7 +838,7 @@ function renderInspector(){
       <select class="inp" id="inAlso" aria-label="Link to another goal"><option value="">Link to…</option>${opts.map(i=>`<option value="${i}">${'· '.repeat(Math.max(0,ST.d[i]-1))}${esc((M.nodes[i].title||'Untitled').slice(0,60))}</option>`).join('')}</select></div>`;
   }
   html+=`<div class="fld"><label for="inNotes">Notes</label><textarea class="inp" id="inNotes" placeholder="Why it matters, first steps, links…">${esc(n.notes||'')}</textarea></div>`;
-  if((n.history||[]).length) html+=`<div class="fld"><span class="lab">Review history</span><div class="hist">${n.history.slice().reverse().map(x=>`<div><b>${esc(x.date)} · ${esc(x.type==='year'?'Year-end':'Check-in')} · ${esc(x.status)}${x.value!=null&&x.value!==''?` · ${esc(x.value)}`:''}</b>${esc(x.note||'')}</div>`).join('')}</div></div>`;
+  if((n.history||[]).length) html+=`<div class="fld"><span class="lab">Review history</span><div class="hist">${n.history.slice().reverse().map(x=>`<div><b>${esc(x.date)} · ${esc(x.type==='year'?'Year-end':'Check-in')} ${d>=3?` · ${esc(x.status)}`:''}${x.value!=null&&x.value!==''?` · ${esc(x.value)}`:''}</b>${esc(x.note||'')}</div>`).join('')}</div></div>`;
   html+=`<div class="in-actions"><button class="btn" data-act="child">+ Inside <kbd>Tab</kbd></button>${d>0?`<button class="btn" data-act="sib">+ Next to <kbd>↵</kbd></button><button class="btn ghost danger" data-act="del">Delete</button>`:''}</div><div id="delBox"></div>`;
   box.innerHTML=html;
 }
@@ -939,60 +945,100 @@ document.addEventListener('keydown',e=>{
 });
 
 /* ================= review ================= */
+const noteIn=(n,rid)=>(n?.history||[]).find(h=>h.rid===rid)?.note||'';
+const goalIds=()=>{ const out=[]; const w=id=>{ if(ST.d[id]>=3) out.push(id); ST.ch[id].forEach(w); }; w(M.rootId); return out; };
+const reflectIds=()=>[...ST.ch[M.rootId],M.rootId];
+/* The latest review can be picked up again: either it was stopped early, or its values and centre were never reflected on. */
+function resumable(){
+  const r=(M.reviews||[]).slice(-1)[0]; if(!r) return null;
+  if(!r.done) return {r,mode:'continue'};
+  const refl=reflectIds(), left=refl.filter(i=>!noteIn(M.nodes[i],r.id).trim()).length;
+  return {r,mode:'reflect',left,total:refl.length};
+}
 function openReviewStart(){
-  const items=Object.keys(M.nodes).filter(i=>ST.d[i]>=3).length;
+  const items=goalIds().length;
   if(!items){ toast('Add goals in ring 3 first. Then you can review them.'); return; }
-  const last=(M.reviews||[]).filter(r=>r.done).slice(-1)[0];
+  const last=(M.reviews||[]).filter(r=>r.done).slice(-1)[0], res=resumable();
+  const pre=res&&(res.mode==='continue'||(res.r.type==='year'&&res.left))?'resume':'check';
+  const kind=res&&(res.r.type==='year'?'year-end review':'check-in');
+  const opt=(v,t,x)=>`<label class="opt"><input type="radio" name="rt" value="${v}"${pre===v?' checked':''}><div><b>${t}</b><span>${x}</span></div></label>`;
   openModal(`<div class="sheet-top"><h2>Review ${esc(M.year)}</h2><button class="ib" data-close aria-label="Close"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg></button></div>
-   <p>Go through your ${items} goals and initiatives one at a time, outer rings last. For each one, mark where it stands and jot down what happened.${last?` Your last review was on ${esc(last.date)}.`:''}</p>
-   <label class="opt"><input type="radio" name="rt" value="check" checked><div><b>Check-in</b><span>A quick quarterly pass. Mark progress and adjust.</span></div></label>
-   <label class="opt"><input type="radio" name="rt" value="year"><div><b>Year-end review</b><span>The full ritual. Finish by seeing your year in numbers and starting ${esc(M.year+1)}.</span></div></label>
-   <div class="row" style="justify-content:flex-end"><button class="btn ghost" data-close>Cancel</button><button class="btn pri" id="rvGo">Start review</button></div>`,sh=>{
-     sh.querySelector('#rvGo').onclick=()=>{ const type=sh.querySelector('input[name=rt]:checked').value; closeModal(); startReview(type); };
+   <p>Go through your ${items} goals and initiatives one at a time. For each one, mark where it stands and jot down what happened.${last?` Your last review was on ${esc(last.date)}.`:''}</p>
+   ${res?(res.mode==='continue'
+     ?opt('resume',`Continue your ${kind}`,`You stopped partway on ${esc(res.r.date)}. Everything you marked is kept.`)
+     :opt('resume',res.left<res.total?`Continue reflecting on ${esc(M.year)}`:`Reflect on ${esc(M.year)}`,`Add your thoughts on each value, then on the year as a whole. They join your ${kind} from ${esc(res.r.date)}, and your goals stay as you marked them.`)):''}
+   ${opt('check','Check-in','A quick quarterly pass over your goals. Mark progress and adjust.')}
+   ${opt('year','Year-end review',`The full ritual. Review every goal, reflect on each value, then on ${esc(M.year)} as a whole. Finish with your year in numbers and start ${esc(M.year+1)}.`)}
+   <div class="row" style="justify-content:flex-end"><button class="btn ghost" data-close>Cancel</button><button class="btn pri" id="rvGo">Start</button></div>`,sh=>{
+     sh.querySelector('#rvGo').onclick=()=>{ const type=sh.querySelector('input[name=rt]:checked').value; closeModal(); type==='resume'?resumeReview(res):startReview(type); };
    });
 }
 function startReview(type){
-  finishEdit(true); const order=[]; const w=id=>{ if(ST.d[id]>=3) order.push(id); ST.ch[id].forEach(w); }; w(M.rootId);
-  checkpoint();
-  review={type,ids:order,i:0,rid:uid('r'),date:today()};
-  M.reviews=M.reviews||[]; M.reviews.push({id:review.rid,type,date:review.date,done:false});
+  finishEdit(true); checkpoint();
+  const entry={id:uid('r'),type,date:today(),done:false};
+  M.reviews=M.reviews||[]; M.reviews.push(entry);
+  runReview(entry,type==='year'?[...goalIds(),...reflectIds()]:goalIds(),0);
+}
+function resumeReview({r,mode}){
+  finishEdit(true); checkpoint();
+  const reflect=mode==='reflect', ids=reflect?reflectIds():r.type==='year'?[...goalIds(),...reflectIds()]:goalIds();
+  let i;
+  if(reflect) i=Math.max(0,ids.findIndex(x=>!noteIn(M.nodes[x],r.id).trim()));
+  else { i=0; ids.forEach((x,k)=>{ if((M.nodes[x].history||[]).some(h=>h.rid===r.id)) i=Math.min(k+1,ids.length-1); }); }
+  runReview(r,ids,i,reflect);
+}
+function runReview(entry,ids,i,reflect=false){
+  review={type:entry.type,ids,i,rid:entry.id,date:entry.date,reflect};
   document.body.classList.add('reviewing'); svg.classList.add('reviewing'); $('#inspector').hidden=true; $('#hud').hidden=true;
   showReviewStep();
 }
+/* While reflecting, keep the cards that belong to the value (or the whole year) readable. */
+function reviewNear(){ const id=review?.ids[review.i]; return id&&M.nodes[id]&&ST.d[id]<3?new Set(subtree(ST.ch,id)):new Set(); }
+function tally(s){ return [['done','done'],['partial','partly'],['missed','missed'],['open','open'],['dropped','dropped']].filter(([k])=>s[k]).map(([k,l])=>`${s[k]} ${l}`).join(' · '); }
 function histEntry(n){ let h=(n.history||[]).find(x=>x.rid===review.rid); if(!h){ h={rid:review.rid,date:review.date,type:review.type,status:n.status}; n.history=[...(n.history||[]),h]; } return h; }
 function showReviewStep(){
   const id=review.ids[review.i], n=M.nodes[id]; if(!n){ endReview(true); return; }
   sel=id; render({keepInspector:true}); $('#inspector').hidden=true;
   const h=(n.history||[]).find(x=>x.rid===review.rid);
   const path=ancestors(M,id).reverse().slice(1).map(a=>esc(M.nodes[a].title||'Untitled')).join(' › ');
+  const d=ST.d[id], goal=d>=3, whole=d===0;
   const box=$('#review'); box.hidden=false; box.style.setProperty('--h',hueOf(M,id));
-  box.innerHTML=`<div class="rv-top"><span class="rv-kind">${review.type==='year'?'Year-end review':'Check-in'} · ${esc(M.year)}</span><span class="rv-count">${review.i+1} / ${review.ids.length}</span><button class="ib" data-rv="exit" aria-label="Stop review"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg></button></div>
+  box.innerHTML=`<div class="rv-top"><span class="rv-kind">${review.reflect?'Reflection':review.type==='year'?'Year-end review':'Check-in'} · ${esc(M.year)}</span><span class="rv-count">${review.i+1} / ${review.ids.length}</span><button class="ib" data-rv="exit" aria-label="Stop review"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg></button></div>
    <div class="rv-prog"><i style="width:${f1((review.i)/review.ids.length*100)}%"></i></div>
    <div class="lvl"><i></i>${esc(levelName(M,ST.d[id]))}${path?` · <span style="text-transform:none;letter-spacing:0;font-family:var(--f-body);font-size:12.5px;color:var(--muted)">${path}</span>`:''}</div>
-   <h3 class="rv-title">${esc(n.title||'Untitled')}</h3>
-   ${n.kind==='metric'?`<div class="row"><span class="hint">Where are you now?</span><input class="inp num" id="rvCur" type="number" step="any" value="${esc(n.current??'')}" aria-label="Current value"><span class="hint">${n.dir==='down'?'down to':'of'} ${esc(fmtNum(n.target))} ${esc(n.unit||'')}</span></div>`:''}
-   ${n.kind==='habit'?`<div class="row"><span class="hint" style="flex:none">How consistent were you?</span><input type="range" id="rvCons" min="0" max="100" step="5" value="${n.consistency??0}" aria-label="Consistency"><span class="ol-meta" id="rvConsV">${n.consistency??0}%</span></div>`:''}
-   <div class="rv-status">${STATUSES.map(([k,lab],i)=>`<button class="chip st-${k}${n.status===k?' on':''}" data-rs="${k}"><kbd>${i+1}</kbd> ${lab}</button>`).join('')}</div>
-   <textarea class="inp" id="rvNote" rows="2" placeholder="What happened? What would you do differently?">${esc(h?.note||'')}</textarea>
-   <div class="rv-nav"><button class="btn ghost" data-rv="prev"${review.i===0?' disabled':''}>← Back</button><span class="hint">Keys <kbd>1</kbd>–<kbd>5</kbd> set status · <kbd>→</kbd> next</span><button class="btn pri" data-rv="next">${review.i===review.ids.length-1?'Finish':'Next →'}</button></div>`;
-  const {w,h:hh}=viewSize(); focusNode(id,{k:clamp(Math.min(w,hh)/700,.7,1.15),yFrac:hh<640?.24:.34,dur:520});
+   <h3 class="rv-title">${whole?`${esc(M.year)} as a whole`:esc(n.title||'Untitled')}</h3>
+   ${goal?'':`<div class="hint">${whole&&n.title?`${esc(n.title)}<br>`:''}${tally(whole?ST.all:ST.agg[id])||'No goals here this year.'}</div>`}
+   ${goal&&n.kind==='metric'?`<div class="row"><span class="hint">Where are you now?</span><input class="inp num" id="rvCur" type="number" step="any" value="${esc(n.current??'')}" aria-label="Current value"><span class="hint">${n.dir==='down'?'down to':'of'} ${esc(fmtNum(n.target))} ${esc(n.unit||'')}</span></div>`:''}
+   ${goal&&n.kind==='habit'?`<div class="row"><span class="hint" style="flex:none">How consistent were you?</span><input type="range" id="rvCons" min="0" max="100" step="5" value="${n.consistency??0}" aria-label="Consistency"><span class="ol-meta" id="rvConsV">${n.consistency??0}%</span></div>`:''}
+   ${goal?`<div class="rv-status">${STATUSES.map(([k,lab],i)=>`<button class="chip st-${k}${n.status===k?' on':''}" data-rs="${k}"><kbd>${i+1}</kbd> ${lab}</button>`).join('')}</div>`:''}
+   <textarea class="inp" id="rvNote" rows="${goal?2:5}" aria-label="Your thoughts" placeholder="${whole?'What do you think of this year? What will you remember? What do you want from the next one?':goal?'What happened? What would you do differently?':'How did this part of your life go this year? What are you glad about, what was missing?'}">${esc(h?.note||'')}</textarea>
+   <div class="rv-nav"><button class="btn ghost" data-rv="prev"${review.i===0?' disabled':''}>← Back</button><span class="hint">${goal?'Keys <kbd>1</kbd>–<kbd>5</kbd> set status · <kbd>→</kbd> next':'Saved as you type'}</span><button class="btn pri" data-rv="next">${review.i===review.ids.length-1?'Finish':'Next →'}</button></div>`;
+  const {w,h:hh}=viewSize();
+  if(!goal){ const free=Math.max(160,hh-box.offsetHeight-30), pts=subtree(ST.ch,id).map(i=>({p:L.pos[i],s:L.spec[i]}));
+    const xs=pts.flatMap(({p,s})=>[p.x-s.w/2,p.x+s.w/2]), ys=pts.flatMap(({p,s})=>[p.y-(s.h||s.w)/2,p.y+(s.h||s.w)/2]);
+    const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+    const k=clamp(Math.min(w/(x1-x0+80),free/(y1-y0+80)),.08,1.15); flyTo({x:w/2-(x0+x1)/2*k,y:free/2+8-(y0+y1)/2*k,k},520); return; }
+  focusNode(id,{k:clamp(Math.min(w,hh)/700,.7,1.15),yFrac:hh<640?.24:.34,dur:520});
 }
-function rvSet(patch){ const id=review.ids[review.i], n=M.nodes[id]; checkpoint('rv'+id); Object.assign(n,patch); const h=histEntry(n); h.status=n.status; if(n.kind==='metric') h.value=n.current; if(n.kind==='habit') h.value=(n.consistency??0)+'%'; M.updatedAt=Date.now(); Store.schedule(M); }
-function rvNext(dir){ const note=$('#rvNote'); if(note){ const n=M.nodes[review.ids[review.i]]; if(note.value!==((n.history||[]).find(x=>x.rid===review.rid)?.note||'')) { rvSet({}); histEntry(n).note=note.value; } }
+function rvSet(patch){ const id=review.ids[review.i], n=M.nodes[id]; checkpoint('rv'+id); Object.assign(n,patch); const h=histEntry(n); if(ST.d[id]>=3){ h.status=n.status; if(n.kind==='metric') h.value=n.current; if(n.kind==='habit') h.value=(n.consistency??0)+'%'; } M.edited=true; M.updatedAt=Date.now(); Store.schedule(M); }
+/* Notes are stored on every keystroke, so closing the tab mid-sentence loses nothing. */
+function saveNote(){ const el=$('#rvNote'), n=review&&M.nodes[review.ids[review.i]]; if(!el||!n||el.value===noteIn(n,review.rid)) return; rvSet({}); histEntry(n).note=el.value; }
+function rvNext(dir){ saveNote();
   const ni=review.i+dir; if(ni>=review.ids.length){ endReview(true); return; } if(ni<0) return; review.i=ni; showReviewStep(); }
 $('#review').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return;
   if(b.dataset.rs){ const id=review.ids[review.i]; rvSet({status:b.dataset.rs}); if(b.dataset.rs==='done') { render({keepInspector:true}); pulse(id); } $$('#review [data-rs]').forEach(x=>x.classList.toggle('on',x===b)); syncNodes(); placeNodes(); }
   if(b.dataset.rv==='next') rvNext(1); if(b.dataset.rv==='prev') rvNext(-1); if(b.dataset.rv==='exit') endReview(false); });
-$('#review').addEventListener('input',e=>{ if(e.target.id==='rvCur'){ rvSet({current:e.target.value===''?null:+e.target.value}); syncNodes(); }
+$('#review').addEventListener('input',e=>{ if(e.target.id==='rvNote') saveNote();
+  if(e.target.id==='rvCur'){ rvSet({current:e.target.value===''?null:+e.target.value}); syncNodes(); }
   if(e.target.id==='rvCons'){ rvSet({consistency:+e.target.value}); $('#rvConsV').textContent=e.target.value+'%'; syncNodes(); } });
 function reviewKey(e){ if(/^[1-5]$/.test(e.key)){ e.preventDefault(); $$('#review [data-rs]')[+e.key-1]?.click(); } else if(e.key==='ArrowRight'||e.key==='Enter'){ e.preventDefault(); rvNext(1); } else if(e.key==='ArrowLeft'){ e.preventDefault(); rvNext(-1); } }
 function endReview(finished){
-  if(!review) return; const r=review; const note=$('#rvNote'); if(note&&note.value){ const n=M.nodes[r.ids[r.i]]; if(n){ rvSet({}); histEntry(n).note=note.value; } }
+  if(!review) return; saveNote(); const r=review;
   const entry=(M.reviews||[]).find(x=>x.id===r.rid); const touched=Object.values(M.nodes).some(n=>(n.history||[]).some(h=>h.rid===r.rid));
-  if(entry){ if(finished||touched){ entry.done=finished; const s=statsOf(M); entry.score=s.pct(s.all); } else M.reviews=M.reviews.filter(x=>x!==entry); }
+  if(entry&&!r.reflect){ if(finished||touched){ entry.done=finished; const s=statsOf(M); entry.score=s.pct(s.all); } else M.reviews=M.reviews.filter(x=>x!==entry); }
   review=null; document.body.classList.remove('reviewing'); svg.classList.remove('reviewing'); $('#review').hidden=true; $('#hud').hidden=false;
   commit(); fit();
-  if(finished) showInsights({after:r.type});
+  if(finished) showInsights({after:r.reflect?'year':r.type});
 }
 
 /* ================= insights & next year ================= */
@@ -1006,8 +1052,11 @@ function showInsights({after}={}){
   const years=Object.values(maps).filter(m=>!m.example||m.id===M.id).sort((x,y)=>x.year-y.year);
   const yrows=years.length>1?`<h3>Year over year</h3><div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Year</th><th>Plan</th><th>Items</th><th>Done</th><th>Carried in</th></tr></thead><tbody>${years.map(m=>{const t=statsOf(m); return `<tr><td>${esc(m.year)}</td><td>${esc(m.title||'')}</td><td>${t.all.items}</td><td>${t.all.items?Math.round(t.pct(t.all)*100)+'%':'–'}</td><td>${t.carried}</td></tr>`}).join('')}</tbody></table></div>`:'';
   const revs=(M.reviews||[]).filter(r=>r.done||r.score!=null);
+  const latest=id=>(M.nodes[id].history||[]).filter(h=>h.note&&h.note.trim()).slice(-1)[0]?.note.trim();
+  const words=[M.rootId,...vals].map(id=>[id,latest(id)]).filter(x=>x[1]);
   openModal(`<div class="sheet-top"><h2>${after==='year'?`${esc(M.year)}, reviewed`:after?'Check-in saved':`${esc(M.year)} in numbers`}</h2><button class="ib" data-close aria-label="Close"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg></button></div>
     <div class="bigstat">${ringSVG(p)}<div class="kpis"><div class="kpi"><b>${a.done||0}</b><span>done</span></div><div class="kpi"><b>${a.partial||0}</b><span>partly</span></div><div class="kpi"><b>${(a.open||0)+(a.missed||0)}</b><span>open or missed</span></div><div class="kpi"><b>${a.dropped||0}</b><span>dropped</span></div></div></div>
+    ${words.length?`<h3>In your words</h3>${words.map(([id,t])=>`<div class="refl${id===M.rootId?' whole':''}" style="--h:${hueOf(M,id)}"><b>${id===M.rootId?`${esc(M.year)} as a whole`:esc(M.nodes[id].title||'Untitled')}</b>${esc(t)}</div>`).join('')}`:''}
     <h3>By value</h3><div class="vrows">${rows||'<p>No values yet.</p>'}</div>
     <div class="legend"><span><i style="background:hsl(206 55% 45%)"></i>Done</span><span><i style="background:hsl(206 55% 45% / .45)"></i>Partly</span><span><i style="background:var(--bad);opacity:.55"></i>Missed</span><span>Score counts partly done as half. Dropped items don't count.</span></div>
     <h3>Mix</h3><p>${s.kinds.milestone||0} milestones · ${s.kinds.metric||0} numbers · ${s.kinds.habit||0} habits${s.carried?` · ${s.carried} carried over from earlier years`:''}</p>
@@ -1202,7 +1251,7 @@ $('#btnFile').onclick=e=>openMenu(e.currentTarget,`
   mn.querySelector('[data-f=json]').onclick=()=>{ closeMenu(); offerFile(`circle-${M.year}.json`,JSON.stringify(M,null,2)); };
 });
 function openModal(html,bind){ closeModal(); const s=document.createElement('div'); s.className='scrim'; s.innerHTML=`<div class="sheet" role="dialog" aria-modal="true">${html}</div>`; document.body.appendChild(s);
-  s.addEventListener('click',e=>{ if(e.target===s||e.target.closest('[data-close]')) closeModal(); }); bind&&bind(s.firstElementChild); (s.querySelector('.btn.pri')||s.querySelector('button'))?.focus(); }
+  s.addEventListener('click',e=>{ if(e.target===s||e.target.closest('[data-close]')) closeModal(); }); bind&&bind(s.firstElementChild); (s.querySelector('.btn.pri')||s.querySelector('button'))?.focus({preventScroll:true}); }
 function closeModal(){ $('.scrim')?.remove(); }
 let toastT=0;
 function toast(msg,action,fn){ $('.toast')?.remove(); const t=document.createElement('div'); t.className='toast'; t.setAttribute('role','status'); t.innerHTML=`<span>${esc(msg)}</span>${action?`<button>${esc(action)}</button>`:''}`; if(action) t.querySelector('button').onclick=()=>{ t.remove(); fn(); }; document.body.appendChild(t); clearTimeout(toastT); toastT=setTimeout(()=>t.remove(),action?5200:2800); }
