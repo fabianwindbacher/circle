@@ -8,7 +8,7 @@
 /* Layout: one full-height workspace. Map canvas in the middle, outline drawer left, inspector right, review card floating bottom. */
 :root{
   --bg:#ECEFEC; --surface:#FBFCFA; --surface-2:#F3F5F2; --ink:#16222A; --muted:#58656D; --faint:#8A959B; --line:#D2D9D5;
-  --accent:#2F5B7C; --accent-ink:#FFFFFF; --good:#2F8A5B; --warn:#B77A1C; --bad:#C0453A;
+  --accent:#2F5B7C; --accent-ink:#FFFFFF; --good:#2F8A5B; --warn:#B77A1C; --bad:#C0453A; --prio:#E3A008; --prio-ink:#3A2800;
   --d1-s:56%; --d1-l:44%; --d2-s:58%; --d2-l:87%; --d2-tl:23%; --d3-sl:56%; --done-s:58%; --done-l:90%; --disc-l:42%;
   --edge-l:60%; --sector-a:.075; --sector-tl:38%; --ring-line:rgba(22,34,42,.13);
   --shadow:0 1px 2px rgba(22,34,42,.06),0 10px 30px rgba(22,34,42,.10);
@@ -18,14 +18,14 @@
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#0C1215; --surface:#141C20; --surface-2:#1A242A; --ink:#E2E8EA; --muted:#97A4AA; --faint:#66747B; --line:#26323A;
-  --accent:#8BBAD9; --accent-ink:#0C1215; --good:#5CC08A; --warn:#E0A84A; --bad:#EE7468;
+  --accent:#8BBAD9; --accent-ink:#0C1215; --good:#5CC08A; --warn:#E0A84A; --bad:#EE7468; --prio:#F5C542; --prio-ink:#3A2800;
   --d1-s:46%; --d1-l:40%; --d2-s:30%; --d2-l:22%; --d2-tl:88%; --d3-sl:50%; --done-s:36%; --done-l:19%; --disc-l:55%;
   --edge-l:44%; --sector-a:.11; --sector-tl:72%; --ring-line:rgba(226,232,234,.12);
   --shadow:0 1px 2px rgba(0,0,0,.3),0 12px 32px rgba(0,0,0,.45); color-scheme:dark;
 }}
 :root[data-theme="dark"]{
   --bg:#0C1215; --surface:#141C20; --surface-2:#1A242A; --ink:#E2E8EA; --muted:#97A4AA; --faint:#66747B; --line:#26323A;
-  --accent:#8BBAD9; --accent-ink:#0C1215; --good:#5CC08A; --warn:#E0A84A; --bad:#EE7468;
+  --accent:#8BBAD9; --accent-ink:#0C1215; --good:#5CC08A; --warn:#E0A84A; --bad:#EE7468; --prio:#F5C542; --prio-ink:#3A2800;
   --d1-s:46%; --d1-l:40%; --d2-s:30%; --d2-l:22%; --d2-tl:88%; --d3-sl:50%; --done-s:36%; --done-l:19%; --disc-l:55%;
   --edge-l:44%; --sector-a:.11; --sector-tl:72%; --ring-line:rgba(226,232,234,.12);
   --shadow:0 1px 2px rgba(0,0,0,.3),0 12px 32px rgba(0,0,0,.45); color-scheme:dark;
@@ -118,6 +118,10 @@ button{cursor:pointer}
 .n .badge circle{fill:var(--surface);stroke:var(--line)}
 .n .badge text{font-size:10px;fill:var(--muted);font-weight:700}
 .n .flag circle{fill:var(--warn)} .n .flag text{fill:#fff;font-size:11px;font-weight:800}
+.n .prio-glow{fill:none;stroke:var(--prio);stroke-width:9;opacity:.28}
+.n .prio-ring{fill:none;stroke:var(--prio);stroke-width:2.6}
+.n.s-done .prio-glow,.n.s-dropped .prio-glow{opacity:0}
+.n .prio circle{fill:var(--prio);stroke:var(--surface);stroke-width:1.5} .n .prio path{fill:var(--prio-ink)}
 .n:hover .card{stroke:var(--ink)}
 .n.sel .card{stroke:var(--ink);stroke-width:2.6}
 .n.sel.d1 .card{stroke:var(--ink);stroke-width:3}
@@ -172,6 +176,7 @@ kbd{font-family:var(--f-mono);font-size:11px;border:1px solid var(--line);border
 .ol-row.s-done .ol-chk::after{content:"";width:7px;height:4px;border:2px solid #fff;border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}
 .ol-row.s-partial .ol-chk{background:linear-gradient(90deg,var(--surface) 50%,hsl(var(--h) 55% 50%) 50%)}
 .ol-row.s-missed .ol-chk{border-color:var(--bad)}
+.ol-star{width:13px;height:13px;flex:none;fill:var(--prio)}
 .ol-meta{font-family:var(--f-mono);font-size:11px;color:var(--faint);flex:none}
 .ol-in{flex:1;min-width:0;border:1px solid var(--accent);border-radius:6px;padding:2px 6px;background:var(--surface)}
 
@@ -195,6 +200,8 @@ kbd{font-family:var(--f-mono);font-size:11px;border:1px solid var(--line);border
 .chip.st-partial.on{background:var(--warn);border-color:var(--warn);color:#fff}
 .chip.st-missed.on{background:var(--bad);border-color:var(--bad);color:#fff}
 .chip.st-dropped.on{background:var(--muted);border-color:var(--muted);color:var(--surface)}
+.chip svg{width:14px;height:14px;fill:currentColor}
+.chip.prio.on{background:var(--prio);border-color:var(--prio);color:var(--prio-ink)}
 .chip .x{opacity:.6;font-weight:700}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .inp{border:1px solid var(--line);background:var(--surface-2);border-radius:9px;padding:7px 10px;min-width:0}
@@ -329,7 +336,7 @@ input[type=range]{accent-color:var(--accent);width:100%}
       </svg>
       <input class="inline-edit" id="inlineEdit" hidden aria-label="Edit title">
       <div class="empty-hint" id="emptyHint" hidden><span>Your plan starts with what matters most. Add a value, like Health or Relationships.</span><button class="btn pri" id="ehAdd">Add a value</button><span class="hint">Tip: select any card and press <kbd>Tab</kbd> to add under it.</span></div>
-      <div class="hud" id="hud"><span><kbd>Tab</kbd> add inside</span><span><kbd>Enter</kbd> add next to</span><span><kbd>Space</kbd> tick off</span><span>Drag onto a card to move · <kbd>Shift</kbd>-drag to also link</span></div>
+      <div class="hud" id="hud"><span><kbd>Tab</kbd> add inside</span><span><kbd>Enter</kbd> add next to</span><span><kbd>Space</kbd> tick off</span><span><kbd>*</kbd> priority</span><span>Drag onto a card to move · <kbd>Shift</kbd>-drag to also link</span></div>
       <div class="zoom">
         <button class="ib" id="zIn" aria-label="Zoom in"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 5v10M5 10h10"/></svg></button>
         <button class="ib" id="zFit" aria-label="Fit map to screen" title="Fit (Home)"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5v-4h4M16.5 7.5v-4h-4M3.5 12.5v4h4M16.5 12.5v4h-4"/></svg></button>
@@ -538,6 +545,8 @@ function disc(st,cx,cy){
   return s;
 }
 let ST=null;
+const STAR='M0-6.2L1.8-2.4 5.9-1.9 2.9 1 3.6 5 0 3.1-3.6 5-2.9 1-5.9-1.9-1.8-2.4Z';
+const starIcon=cls=>`<svg class="${cls}" viewBox="-7 -7 14 14" role="img" aria-label="Priority"><path d="${STAR}"/></svg>`;
 function nodeInner(id,dep,s){
   const n=M.nodes[id];
   if(dep===0){
@@ -549,7 +558,10 @@ function nodeInner(id,dep,s){
   }
   const w=s.w,h=s.h,x0=-w/2,y0=-h/2, th=s.lines.length*s.lh, bh=s.bar?10:0;
   const ty=-(th+bh)/2+s.lh*.74;
-  let o=`<title>${esc(n.title)}</title><rect class="card" x="${x0}" y="${y0}" width="${w}" height="${h}" rx="${dep===1?14:dep===2?11:9}"/>`;
+  const rx=dep===1?14:dep===2?11:9;
+  let o=`<title>${esc(n.title)}${n.priority?' (priority)':''}</title>`;
+  if(n.priority) o+=['prio-glow','prio-ring'].map(c=>`<rect class="${c}" x="${x0-3.5}" y="${y0-3.5}" width="${w+7}" height="${h+7}" rx="${rx+3.5}"/>`).join('');
+  o+=`<rect class="card" x="${x0}" y="${y0}" width="${w}" height="${h}" rx="${rx}"/>`;
   if(dep<=2){
     o+=`<text class="t" text-anchor="middle">`+s.lines.map((l,i)=>`<tspan x="0" y="${f1(ty+i*s.lh)}">${esc(l)}</tspan>`).join('')+`</text>`;
     const a=ST.agg[id]; if(a&&a.items){ const p=a.score/a.items, bw=w-40, by=f1(y0+h-13); o+=`<rect class="bar-t" x="${-bw/2}" y="${by}" width="${bw}" height="3.5" rx="1.75"/><rect class="bar-f" x="${-bw/2}" y="${by}" width="${f1(bw*p)}" height="3.5" rx="1.75"/>`; }
@@ -567,6 +579,7 @@ function nodeInner(id,dep,s){
     }
     if(n.carried) o+=`<g class="badge" transform="translate(${w/2-3},${y0+3})"><title>Carried over ${n.carried}× from earlier years</title><circle r="9"/><text y="3.5" text-anchor="middle">↺${n.carried>1?n.carried:''}</text></g>`;
   }
+  if(n.priority) o+=`<g class="prio" transform="translate(${x0+(n.flag?26:3)},${y0-1})"><circle r="10"/><path d="${STAR}"/></g>`;
   if(n.flag) o+=`<g class="flag" transform="translate(${x0+3},${y0+3})"><title>${esc(n.flag)}</title><circle r="9"/><text y="4" text-anchor="middle">?</text></g>`;
   return o;
 }
@@ -580,7 +593,7 @@ function syncNodes(){
     const n=M.nodes[id], h=hueOf(M,id);
     el.setAttribute('class',`n d${Math.min(dep,3)} s-${n.status} k-${n.kind}${sel===id?' sel':''}${review&&review.ids[review.i]===id?' focus':''}${near.has(id)?' near':''}`);
     el.style.setProperty('--h',h);
-    const a=ST.agg[id]; const sig=JSON.stringify([n.title,n.status,n.kind,n.current,n.target,n.unit,n.dir,n.start,n.consistency,n.carried,n.flag,dep,a&&[a.items,a.score],dep===0&&[ST.all.items,ST.all.score,M.year]]);
+    const a=ST.agg[id]; const sig=JSON.stringify([n.title,n.status,n.kind,n.current,n.target,n.unit,n.dir,n.start,n.consistency,n.carried,n.flag,!!n.priority,dep,a&&[a.items,a.score],dep===0&&[ST.all.items,ST.all.score,M.year]]);
     if(nodeSig[id]!==sig){
       const prevOff=dep===0? el.querySelector('.root-prog')?.getAttribute('stroke-dashoffset') : null;
       el.innerHTML=nodeInner(id,dep,L.spec[id]); nodeSig[id]=sig;
@@ -737,6 +750,7 @@ function setStatus(id,st,{fx=true}={}){
   if(st==='done'&&fx) pulse(id);
 }
 function toggleDone(id){ const n=M.nodes[id]; if(!n||L.d[id]<3) return; setStatus(id,n.status==='done'?'open':'done'); }
+function togglePriority(id){ const n=M.nodes[id]; if(!n||id===M.rootId) return; checkpoint(); if(n.priority) delete n.priority; else n.priority=true; commit(); }
 function pulse(id){ if(reduceMotion) return; const p=L.pos[id]; if(!p) return; const c=document.createElementNS('http://www.w3.org/2000/svg','circle'); c.setAttribute('class','pulse'); c.setAttribute('cx',p.x); c.setAttribute('cy',p.y); c.setAttribute('r',L.spec[id].w/2.6); c.style.stroke=`hsl(${hueOf(M,id)} 60% 48%)`; $('#gFx').appendChild(c); setTimeout(()=>c.remove(),950);
   const r=document.createElementNS('http://www.w3.org/2000/svg','circle'); r.setAttribute('class','pulse'); r.setAttribute('r',100); $('#gFx').appendChild(r); setTimeout(()=>r.remove(),950); }
 function canParent(id,target){ if(!M.nodes[id]||!M.nodes[target]||id===target||id===M.rootId) return false; return !subtree(childrenOf(M),id).includes(target); }
@@ -790,7 +804,7 @@ function renderOutline(){
   const ch=ST.ch, d=ST.d, rows=[];
   const walk=id=>{ const n=M.nodes[id], k=d[id], h=hueOf(M,id);
     let meta=''; if(k>=1&&k<=2){ const a=ST.agg[id]; if(a&&a.items) meta=`${Math.round(a.score/a.items*100)}%`; } else if(k>=3&&n.kind==='metric') meta=metricLabel(n); else if(k===0&&ST.all.items) meta=`${Math.round(ST.pct(ST.all)*100)}%`;
-    rows.push(`<div class="ol-row lv${Math.min(k,4)} s-${n.status}${sel===id?' on':''}" data-id="${id}" style="--h:${h};--ind:${Math.max(0,k-1)}">${k>=3?`<button class="ol-chk" data-act="tick" aria-label="Toggle done"></button>`:'<span class="ol-dot"></span>'}<span class="ol-t">${esc(n.title||'Untitled')}</span><span class="ol-meta">${esc(meta)}</span></div>`);
+    rows.push(`<div class="ol-row lv${Math.min(k,4)} s-${n.status}${sel===id?' on':''}" data-id="${id}" style="--h:${h};--ind:${Math.max(0,k-1)}">${k>=3?`<button class="ol-chk" data-act="tick" aria-label="Toggle done"></button>`:'<span class="ol-dot"></span>'}<span class="ol-t">${esc(n.title||'Untitled')}</span>${n.priority&&k>0?starIcon('ol-star'):''}<span class="ol-meta">${esc(meta)}</span></div>`);
     ch[id].forEach(walk); };
   walk(M.rootId); $('#olList').innerHTML=rows.join('');
 }
@@ -815,6 +829,7 @@ function renderInspector(){
   let html=`<div class="in-top"><div class="lvl"><i></i>${esc(levelName(M,d))} · ring ${d}</div><button class="ib" data-act="close" aria-label="Close details"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg></button></div>`;
   if(anc.length) html+=`<div class="crumbs">${anc.map(a=>`<button data-go="${a}">${esc(M.nodes[a].title||'Untitled')}</button>`).join('<span>›</span>')}</div>`;
   html+=`<textarea class="in-title" id="inTitle" rows="1" placeholder="Untitled">${esc(n.title)}</textarea>`;
+  if(d>0) html+=`<div class="chips"><button class="chip prio${n.priority?' on':''}" data-act="prio" aria-pressed="${!!n.priority}" title="Mark as priority (*)"><svg viewBox="-7 -7 14 14" aria-hidden="true"><path d="${STAR}"/></svg>Priority</button></div>`;
   if(d===0){
     html+=`<div class="fld"><label for="inYear">Year</label><div class="row"><input class="inp num" id="inYear" type="number" value="${esc(M.year)}"><input class="inp" id="inMapTitle" value="${esc(M.title||'')}" placeholder="Plan name" aria-label="Plan name" style="flex:1"></div></div>`;
     html+=`<div class="fld"><span class="lab">Ring names</span><div class="hint">These label the rings on your map.</div>${[1,2,3,4,5].map(k=>`<div class="row"><span class="ol-meta" style="width:1.5em">${k}</span><input class="inp" data-level="${k}" value="${esc(levelName(M,k))}" style="flex:1" aria-label="Name of ring ${k}"></div>`).join('')}</div>`;
@@ -852,6 +867,7 @@ insp.addEventListener('click',e=>{
   if(t.dataset.hue){ checkpoint(); n.hue=+t.dataset.hue; commit(); return; }
   if(t.dataset.unlink){ checkpoint(); n.also=n.also.filter(a=>a!==t.dataset.unlink); commit(); return; }
   if(t.dataset.act==='unflag'){ checkpoint(); delete n.flag; commit(); return; }
+  if(t.dataset.act==='prio'){ togglePriority(sel); return; }
   if(t.dataset.act==='child') addChild(sel);
   if(t.dataset.act==='sib') addSibling(sel);
   if(t.dataset.act==='del'){ const cnt=subtree(ST.ch,sel).length-1; if(!cnt) { removeNode(sel); return; }
@@ -937,6 +953,7 @@ document.addEventListener('keydown',e=>{
   else if(e.key==='Enter'){ e.preventDefault(); addSibling(sel); }
   else if(e.key==='F2'){ e.preventDefault(); startEdit(sel); }
   else if(e.key===' '){ e.preventDefault(); toggleDone(sel); }
+  else if(e.key==='*'){ e.preventDefault(); togglePriority(sel); }
   else if(e.key==='Delete'||e.key==='Backspace'){ e.preventDefault(); if(sel===M.rootId) return; const cnt=subtree(ST.ch,sel).length-1; if(cnt){ renderInspector(); $('#inspector [data-act=del]')?.click(); } else removeNode(sel); }
   else if(e.key==='ArrowUp'){ e.preventDefault(); const p=M.nodes[sel].parent; if(p) select(p,{fly:true}); }
   else if(e.key==='ArrowDown'){ e.preventDefault(); const c=ST.ch[sel][0]; if(c) select(c,{fly:true}); }
@@ -1256,7 +1273,7 @@ function closeModal(){ $('.scrim')?.remove(); }
 let toastT=0;
 function toast(msg,action,fn){ $('.toast')?.remove(); const t=document.createElement('div'); t.className='toast'; t.setAttribute('role','status'); t.innerHTML=`<span>${esc(msg)}</span>${action?`<button>${esc(action)}</button>`:''}`; if(action) t.querySelector('button').onclick=()=>{ t.remove(); fn(); }; document.body.appendChild(t); clearTimeout(toastT); toastT=setTimeout(()=>t.remove(),action?5200:2800); }
 function showHelp(){ openModal(`<div class="sheet-top"><h2>Shortcuts</h2><button class="ib" data-close aria-label="Close"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg></button></div>
-  <div class="keys"><span><kbd>Tab</kbd></span><span>Add a card inside the selected one (one ring further out)</span><span><kbd>Enter</kbd></span><span>Add a card next to it, in the same ring</span><span>Type / <kbd>F2</kbd></span><span>Rename the selected card</span><span><kbd>Space</kbd></span><span>Tick off, or un-tick</span><span><kbd>↑</kbd> <kbd>↓</kbd></span><span>Go inward to the parent, outward to a child</span><span><kbd>←</kbd> <kbd>→</kbd></span><span>Walk around the ring</span><span><kbd>Del</kbd></span><span>Delete (asks first if there are cards inside)</span><span><kbd>Ctrl</kbd>+<kbd>Z</kbd></span><span>Undo. Add <kbd>Shift</kbd> to redo.</span><span><kbd>Home</kbd></span><span>Fit the whole map</span><span>Drag</span><span>Drop a card onto another to move it there</span><span><kbd>Shift</kbd>-drag</span><span>Link it to a second goal it also serves</span></div>
+  <div class="keys"><span><kbd>Tab</kbd></span><span>Add a card inside the selected one (one ring further out)</span><span><kbd>Enter</kbd></span><span>Add a card next to it, in the same ring</span><span>Type / <kbd>F2</kbd></span><span>Rename the selected card</span><span><kbd>Space</kbd></span><span>Tick off, or un-tick</span><span><kbd>*</kbd></span><span>Mark as priority, or unmark</span><span><kbd>↑</kbd> <kbd>↓</kbd></span><span>Go inward to the parent, outward to a child</span><span><kbd>←</kbd> <kbd>→</kbd></span><span>Walk around the ring</span><span><kbd>Del</kbd></span><span>Delete (asks first if there are cards inside)</span><span><kbd>Ctrl</kbd>+<kbd>Z</kbd></span><span>Undo. Add <kbd>Shift</kbd> to redo.</span><span><kbd>Home</kbd></span><span>Fit the whole map</span><span>Drag</span><span>Drop a card onto another to move it there</span><span><kbd>Shift</kbd>-drag</span><span>Link it to a second goal it also serves</span></div>
   <p>You only edit the content. Circle keeps the structure: every ring is one level, every value gets its own slice and colour, and the layout redraws itself.</p>`); }
 
 /* ================= map lifecycle ================= */

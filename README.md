@@ -6,6 +6,7 @@ A yearly life plan drawn as concentric rings: a purpose in the centre, then valu
 
 - **Automatic radial layout.** You edit the content; Circle keeps the structure. Every ring is one level, every value gets its own slice and colour.
 - **Keyboard-first editing.** `Tab` adds inside, `Enter` adds next to, `Space` ticks off, typing renames, arrows navigate, `Ctrl+Z` undoes. Drag a card onto another to move it; `Shift`-drag to link it to a second goal it also serves.
+- **Priorities.** Mark any card except the centre as a priority with `*` or the button in its details. It gets a gold outline and a star on the map, in the outline and in the exported poster.
 - **Three kinds of goal.** Milestones (done or not), numbers with a target, and habits scored by consistency.
 - **Reviews.** Quarterly check-ins walk through every goal. The year-end review then moves inward: you reflect on each value and finally on the year as a whole, and finish with your year in numbers. Notes are stored per card as you type. You can continue a review you stopped, or add reflections to one you already finished.
 - **Next year.** Starts a new plan from the current one, carrying over unfinished items and habits.
