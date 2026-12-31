@@ -11,6 +11,7 @@ A yearly life plan drawn as concentric rings: a purpose in the centre, then valu
 - **Reviews.** Quarterly check-ins walk through every goal. The year-end review then moves inward: you reflect on each value and finally on the year as a whole, and finish with your year in numbers. Notes are stored per card as you type. You can continue a review you stopped, or add reflections to one you already finished.
 - **Next year.** Starts a new plan from the current one, carrying over unfinished items and habits.
 - **draw.io import.** Reads the structure of an existing `.drawio` mind map, including arrows that weren't attached, and lays it out in rings.
+- **Print.** *Print or save as PDF* (or `Ctrl+P`) lays the plan out for paper, light even in dark mode: a wheel of your values and aspirations with your priorities, then every goal as a list you can tick off by hand.
 - **Export.** An SVG poster or a JSON backup.
 
 ## Running it
