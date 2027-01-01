@@ -299,25 +299,26 @@ input[type=range]{accent-color:var(--accent);width:100%}
   .review{bottom:calc(10px + env(safe-area-inset-bottom,0px))}
 }
 
-/* ---------- print: a wheel of values and aspirations, then every goal as a list ---------- */
+/* ---------- print: the whole plan as a one-page landscape map, or the goals as a checklist ---------- */
 #printSheet{display:none}
-@page{size:portrait;margin:12mm}
 @media print{
   html,body{height:auto;overflow:visible;background:#fff}
   body>:not(#printSheet){display:none!important}
   #printSheet{display:block;color-scheme:light;color:var(--ink);font-size:9.5pt;line-height:1.35;-webkit-print-color-adjust:exact;print-color-adjust:exact;
     --surface:#fff; --muted:#46535A; --faint:#5F6B72; --edge-l:52%; --sector-a:.06; --ring-line:rgba(22,34,42,.3)}
   #printSheet *{transition:none!important}
-  .pr-cover{break-after:page}
-  .pr-cover h1{margin:0;font-family:var(--f-display);font-weight:800;font-size:22pt;line-height:1.15;overflow-wrap:anywhere}
-  .pr-cover h1 span{font-family:var(--f-mono);font-weight:500;font-size:13pt;color:var(--accent);margin-right:3mm}
-  .pr-wheel{display:block;width:100%;height:184mm;margin-top:3mm}
-  .pr-wheel .root-bg{fill:#fff;stroke:var(--accent);stroke-width:2.5} .pr-wheel .root-t,.pr-wheel .root-y,.pr-wheel .root-p{fill:var(--ink);opacity:1}
-  .pr-prio{margin-top:4mm;columns:2;column-gap:8mm}
-  .pr-h{margin:0 0 1.5mm;font-family:var(--f-mono);font-weight:500;font-size:8pt;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);column-span:all}
-  .pr-key{display:flex;flex-wrap:wrap;gap:1mm 5mm;margin-bottom:5mm;font-size:8.5pt;color:var(--muted)}
+  .pr-head{display:flex;justify-content:space-between;align-items:center;gap:8mm}
+  .pr-head h1{margin:0;font-family:var(--f-display);font-weight:800;font-size:15pt;line-height:8mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pr-head h1 span{font-family:var(--f-mono);font-weight:500;font-size:10pt;color:var(--accent);margin-right:2.5mm}
+  .pr-map{display:block;width:100%;height:180mm;margin-top:2mm}
+  .pr-map .root-halo{display:none} .pr-map .root-bg{fill:#fff;stroke:var(--accent);stroke-width:2.5} .pr-map .root-t,.pr-map .root-y,.pr-map .root-p{fill:var(--ink);opacity:1}
+  .pr-map .e{stroke-width:1.3} .pr-map .e.w1{stroke-width:2.6} .pr-map .e.x{stroke-width:1;opacity:.6}
+  .pr-map .n .card{stroke-width:1.1} .pr-map .n .prio-ring{stroke-width:2.2}
+  .pr-map .n.d1 .t{font-size:14px} .pr-map .n.d2 .t{font-size:12.5px} .pr-map .n.d3 .t{font-size:12px} .pr-map .n.goal .t{font-weight:600}
+  .pr-map .n .ms{font-family:var(--f-mono);font-weight:400;font-size:9.5px;fill:var(--muted)}
+  .pr-key{display:flex;flex-wrap:wrap;gap:1mm 4mm;font-size:8.5pt;color:var(--muted)}
   .pr-key span{display:inline-flex;align-items:center;gap:1.5mm}
-  .pr-cols{columns:2;column-gap:8mm}
+  .pr-cols{margin-top:5mm;columns:2;column-gap:8mm}
   .pr-val{margin-bottom:6mm}
   .pr-val h2{display:flex;justify-content:space-between;align-items:baseline;gap:3mm;margin:0 0 2mm;padding-bottom:1mm;border-bottom:.6mm solid hsl(var(--h) 55% 45%);font-family:var(--f-display);font-weight:800;font-size:14pt;line-height:1.2;color:hsl(var(--h) 55% 30%);break-after:avoid;overflow-wrap:anywhere}
   .pr-val h2 small,.pr-asp h3 small{font-family:var(--f-mono);font-weight:500;font-size:8pt;color:var(--muted);white-space:nowrap}
@@ -1275,42 +1276,82 @@ function posterSVG(){
 }
 
 /* ================= print ================= */
-/* The whole map is unreadable on A4, so the wheel stops at the aspirations and the goals follow as a list. */
-function printWheel(){
-  const nodes={}; for(const id in M.nodes) if(ST.d[id]<=2) nodes[id]=M.nodes[id];
-  const pm={...M,nodes}, l=computeLayout(pm,childrenOf(pm),ST.d), hue=id=>hueOf(M,id);
-  const ids=Object.keys(nodes).sort((a,b)=>ST.d[b]-ST.d[a]), ext=Math.max(132,l.outer+12);
-  /* Enlarge the cards as far as they stay clear of each other, the edge and the centre. */
-  const cards=ids.filter(i=>ST.d[i]).map(i=>({...l.pos[i],w:l.spec[i].w,h:l.spec[i].h}));
-  const clear=z=>cards.every((a,i)=>Math.hypot(Math.abs(a.x)+a.w*z/2,Math.abs(a.y)+a.h*z/2)<ext+24 && Math.abs(a.x)+a.w*z/2<ext-6 && Math.hypot(Math.max(0,Math.abs(a.x)-a.w*z/2),Math.max(0,Math.abs(a.y)-a.h*z/2))>120
-    && cards.every((b,j)=>j<=i||Math.abs(a.x-b.x)>(a.w+b.w)*z/2+10||Math.abs(a.y-b.y)>(a.h+b.h)*z/2+10));
-  let z=1.5; while(z>1&&!clear(z)) z-=.05; z=Math.max(1,z);
-  let s='';
-  for(const v in l.sectors){ const {a0,a1}=l.sectors[v]; if(a1-a0<2*Math.PI-1e-3) s+=`<path class="sector" style="--h:${hue(v)}" d="${wedge(130,ext,a0,a1)}"/>`; }
-  for(let k=1;k<=l.maxD;k++) s+=`<circle class="ring" r="${f1(l.R[k]+l.stag[k]/2)}"/>`;
-  for(const id of ids) if(ST.d[id]) s+=`<path class="e w${ST.d[id]}" style="--h:${hue(id)}" d="${edgeD(l.pos[nodes[id].parent],l.pos[id],ST.d[id]===1)}"/>`;
-  for(const id of ids) s+=`<g class="n d${ST.d[id]} s-${nodes[id].status}" style="--h:${hue(id)}" transform="translate(${f1(l.pos[id].x)},${f1(l.pos[id].y)})${ST.d[id]?` scale(${z.toFixed(2)})`:''}">${nodeInner(id,ST.d[id],l.spec[id])}</g>`;
-  return `<svg class="pr-wheel" viewBox="${[-ext,-ext,2*ext,2*ext].map(f1).join(' ')}">${s}</svg>`;
+const measureOf=n=>n.kind==='metric'?metricLabel(n):n.kind==='habit'?(n.consistency!=null?`habit ${Math.round(n.consistency)}%`:'habit'):'';
+/* One landscape page. Rings waste the corners of a rectangle, so paper gets a two-sided tree: purpose in the middle,
+   one column per level outward. It tries several card widths and keeps the one that prints the text largest. */
+const PRINT_RATIO=281/180;
+function printCard(id,maxW){
+  const n=M.nodes[id], dep=ST.d[id], goal=dep>=3, font=dep===1?`700 14px ${DISPLAY}`:dep===2?`600 12.5px ${BODY}`:`${dep===3?600:500} 12px ${BODY}`, lh=dep===1?16:14.5;
+  const lines=wrap(n.title||'Untitled',font,maxW,99), wide=lines.map(l=>mctx.measureText(l).width), ms=goal?measureOf(n):'';
+  let msAt=null;
+  if(ms){ mctx.font=`400 9.5px ${MONO}`; const mw=mctx.measureText(ms).width, last=wide.length-1;
+    if(wide[last]+8+mw<=maxW){ msAt={line:last,x:wide[last]+8}; wide[last]+=8+mw; } else { msAt={line:last+1,x:0}; wide.push(mw); } }
+  const bar=!goal&&!!ST.agg[id]?.items, left=goal?21:10;
+  return {id,dep,lines,lh,ms,msAt,bar,left,w:Math.max(...wide)+left+(goal?8:10),h:wide.length*lh+(goal?6:9)+(bar?6:0)};
 }
-function printSheet(){
+function printLayout(maxW,spread){
+  const gap=[0,20,11,7,4].map(g=>g*spread), gapOf=d=>gap[Math.min(d,4)], card={};
+  for(const id in M.nodes) if(ST.d[id]) card[id]=printCard(id,ST.d[id]===1?110:ST.d[id]===2?Math.min(maxW,110):maxW);
+  /* Stack children against each other level by level, so short branches tuck in next to long ones. */
+  const stack=ids=>{ const y={}, top=[], bot=[];
+    for(const id of ids){ const t=tree(id); let dy=bot.length?-Infinity:0;
+      t.top.forEach((v,d)=>{ if(bot[d]!=null) dy=Math.max(dy,bot[d]+gapOf(d===ST.d[id]?d:Math.max(1,d-1))-v); });
+      for(const k in t.y) y[k]=t.y[k]+dy;
+      t.top.forEach((v,d)=>{ top[d]=Math.min(top[d]??Infinity,v+dy); bot[d]=Math.max(bot[d]??-Infinity,t.bot[d]+dy); }); }
+    return {y,top,bot}; };
+  const tree=id=>{ const c=card[id], kids=ST.ch[id], t=stack(kids), mid=kids.length?(t.y[kids[0]]+t.y[kids[kids.length-1]])/2:0;
+    t.y[id]=mid; t.top[c.dep]=mid-c.h/2; t.bot[c.dep]=mid+c.h/2; return t; };
+  const range=t=>{ let a=0,b=0,first=true; t.top.forEach((v,d)=>{ a=first?v:Math.min(a,v); b=first?t.bot[d]:Math.max(b,t.bot[d]); first=false; }); return [a,b]; };
+  /* Share the values between the two sides as evenly as possible, tallest first; each side keeps the plan's order. */
+  const vals=ST.ch[M.rootId], size=v=>{ const [a,b]=range(tree(v)); return b-a+gap[1]; }, side={}, sum=[0,0];
+  vals.map(v=>[v,size(v)]).sort((a,b)=>b[1]-a[1]).forEach(([v,h])=>{ const k=sum[0]<=sum[1]?0:1; side[v]=k; sum[k]+=h; });
+  const pos={}, ext=[90,90]; let H=170;
+  [0,1].forEach(k=>{ const t=stack(vals.filter(v=>side[v]===k)), [a,b]=range(t), dir=k?-1:1; H=Math.max(H,b-a);
+    const colW=[]; for(const id in t.y){ const c=card[id]; colW[c.dep]=Math.max(colW[c.dep]||0,c.w); }
+    let x=ext[k]; const at=[]; for(let d=1;d<colW.length;d++){ x+=d===1?34:26; at[d]=x; x+=colW[d]; } ext[k]=x;
+    for(const id in t.y){ const c=card[id]; pos[id]={x:dir*(at[c.dep]+c.w/2),y:t.y[id]-(a+b)/2,dir}; } });
+  const W=ext[0]+ext[1]+12; H+=14;
+  return {card,pos,x0:-ext[1]-6,W,H,need:Math.max(W,H*PRINT_RATIO)};
+}
+function printMap(){
+  let best=null, bw=0; for(let w=90;w<=300;w+=15){ const l=printLayout(w,1); if(!best||l.need<best.need){ best=l; bw=w; } }
+  for(let g=1.1;g<=2.5;g+=.1){ const l=printLayout(bw,g); if(l.need>best.need+.5) break; best=l; }
+  const {card,pos}=best, h=id=>`style="--h:${hueOf(M,id)}"`; let links='', edges='', cards='';
+  for(const id in pos){ const n=M.nodes[id], c=card[id], p=pos[id], near=p.x-p.dir*c.w/2, from=pos[n.parent];
+    const sx=from?from.x+from.dir*card[n.parent].w/2:0, sy=from?from.y:0, mx=from?(sx+near)/2:p.dir*82;
+    edges+=`<path class="e w${Math.min(c.dep,4)}" ${h(id)} d="M${f1(sx)} ${f1(sy)}C${f1(mx)} ${f1(sy)} ${f1(mx)} ${f1(p.y)} ${f1(near)} ${f1(p.y)}"/>`;
+    for(const a of n.also||[]) if(pos[a]){ const q=pos[a], same=q.dir===p.dir, qx=q.x-q.dir*card[a].w/2, bend=same?(p.dir>0?Math.min(near,qx):Math.max(near,qx))-p.dir*22:0;
+      links+=`<path class="e x" ${h(id)} d="M${f1(near)} ${f1(p.y)}C${f1(bend)} ${f1(p.y)} ${f1(bend)} ${f1(q.y)} ${f1(qx)} ${f1(q.y)}"/>`; }
+    const goal=c.dep>=3, x0=-c.w/2, y0=-c.h/2, base=i=>f1(y0+(goal?3:4.5)+c.lh*(i+.76)), rx=c.dep===1?8:6;
+    let g=n.priority?`<rect class="prio-ring" x="${f1(x0-2)}" y="${f1(y0-2)}" width="${f1(c.w+4)}" height="${f1(c.h+4)}" rx="${rx+2}"/>`:'';
+    g+=`<rect class="card" x="${f1(x0)}" y="${f1(y0)}" width="${f1(c.w)}" height="${f1(c.h)}" rx="${rx}"/>`;
+    if(goal) g+=`<g transform="translate(${f1(x0+11)},${f1(y0+3+c.lh/2)}) scale(.72)">${disc(n.status,0,0)}</g>`;
+    g+=c.lines.map((l,i)=>`<text class="t" x="${goal?f1(x0+c.left):0}" y="${base(i)}"${goal?'':' text-anchor="middle"'}>${esc(l)}</text>`).join('');
+    if(c.msAt) g+=`<text class="ms" x="${f1(x0+c.left+c.msAt.x)}" y="${base(c.msAt.line)}">${esc(c.ms)}</text>`;
+    if(c.bar){ const a=ST.agg[id], w=c.w-20, y=f1(y0+c.h-7); g+=`<rect class="bar-t" x="${f1(-w/2)}" y="${y}" width="${f1(w)}" height="3" rx="1.5"/><rect class="bar-f" x="${f1(-w/2)}" y="${y}" width="${f1(w*a.score/a.items)}" height="3" rx="1.5"/>`; }
+    if(n.priority) g+=`<g class="prio" transform="translate(${f1(x0)},${f1(y0)}) scale(.62)"><circle r="10"/><path d="${STAR}"/></g>`;
+    cards+=`<g class="n d${Math.min(c.dep,3)}${c.dep===3?' goal':''} s-${n.status}" ${h(id)} transform="translate(${f1(p.x)},${f1(p.y)})">${g}</g>`; }
+  const root=`<g class="n d0" transform="scale(.72)">${nodeInner(M.rootId,0,nodeSpec(M.nodes[M.rootId],0))}</g>`;
+  /* A nearly empty plan shouldn't be blown up to fill the page. */
+  const W=Math.max(best.W,760), H=Math.max(best.H,W/PRINT_RATIO), x0=best.x0-(W-best.W)/2;
+  return `<svg class="pr-map" viewBox="${[x0,-H/2,W,H].map(f1).join(' ')}">${links}${edges}${cards}${root}</svg>`;
+}
+function printSheet(mode){
   const mark=(st,h)=>`<svg class="pr-disc" viewBox="-8.5 -8.5 17 17"><g class="n d3 s-${st}" style="--h:${h}">${disc(st,0,0)}</g></svg>`, star=starIcon('pr-star');
   const pct=id=>{ const a=ST.agg[id]; return a&&a.items?`<small>${Math.round(ST.pct(a)*100)}% of ${a.items}</small>`:''; };
-  const measure=n=>n.kind==='metric'?metricLabel(n):n.kind==='habit'?(n.consistency!=null?`habit ${Math.round(n.consistency)}%`:'habit'):'';
-  const row=(id,ind,plain)=>{ const n=M.nodes[id], ms=measure(n), also=(n.also||[]).map(a=>M.nodes[a]?.title).filter(Boolean);
-    return `<div class="pr-row ${ind?'i':'g'} s-${n.status}" style="--ind:${ind}">${mark(n.status,hueOf(M,id))}<div class="pr-t">${esc(n.title||'Untitled')}${also.length?`<small>Also serves ${esc(also.join(', '))}</small>`:''}</div>${n.priority&&!plain?star:''}${ms?`<div class="pr-m">${esc(ms)}</div>`:''}</div>`; };
+  const row=(id,ind)=>{ const n=M.nodes[id], ms=measureOf(n), also=(n.also||[]).map(a=>M.nodes[a]?.title).filter(Boolean);
+    return `<div class="pr-row ${ind?'i':'g'} s-${n.status}" style="--ind:${ind}">${mark(n.status,hueOf(M,id))}<div class="pr-t">${esc(n.title||'Untitled')}${also.length?`<small>Also serves ${esc(also.join(', '))}</small>`:''}</div>${n.priority?star:''}${ms?`<div class="pr-m">${esc(ms)}</div>`:''}</div>`; };
   const rows=(id,ind)=>row(id,ind)+ST.ch[id].map(c=>rows(c,ind+1)).join('');
-  const vals=ST.ch[M.rootId], order=subtree(ST.ch,M.rootId), prio=order.filter(i=>ST.d[i]>=3&&M.nodes[i].priority), MAX=8;
-  let h=`<section class="pr-cover"><h1><span>${esc(M.year)}</span>${esc(M.title||'Life plan')}</h1>${printWheel()}`;
-  if(prio.length) h+=`<div class="pr-prio"><h2 class="pr-h">Priorities${prio.length>MAX?` (first ${MAX} of ${prio.length})`:''}</h2>${prio.slice(0,MAX).map(i=>row(i,0,true)).join('')}</div>`;
-  h+='</section>';
-  if(vals.length) h+=`<div class="pr-key">${[['open','Open'],['done','Done'],['partial','Partly'],['missed','Missed'],['dropped','Dropped']].map(([st,t])=>`<span>${mark(st,206)}${t}</span>`).join('')}<span>${star}Priority</span></div>
-    <div class="pr-cols">${vals.map(v=>`<section class="pr-val" style="--h:${hueOf(M,v)}"><h2><span>${esc(M.nodes[v].title||'Untitled')}${M.nodes[v].priority?' ★':''}</span>${pct(v)}</h2>${ST.ch[v].map(a=>`<div class="pr-asp"><h3><span>${esc(M.nodes[a].title||'Untitled')}${M.nodes[a].priority?' ★':''}</span>${pct(a)}</h3>${ST.ch[a].map(g=>`<div class="pr-goal">${rows(g,0)}</div>`).join('')}</div>`).join('')}</section>`).join('')}</div>`;
-  return h;
+  const vals=ST.ch[M.rootId], map=mode==='map';
+  const head=`<style>@page{size:${map?'landscape':'portrait'};margin:${map?'8mm':'12mm'}}</style><div class="pr-head"><h1><span>${esc(M.year)}</span>${esc(M.title||'Life plan')}</h1><div class="pr-key">${[['open','Open'],['done','Done'],['partial','Partly'],['missed','Missed'],['dropped','Dropped']].map(([st,t])=>`<span>${mark(st,206)}${t}</span>`).join('')}<span>${star}Priority</span></div></div>`;
+  if(map) return head+printMap();
+  return head+`<div class="pr-cols">${vals.map(v=>`<section class="pr-val" style="--h:${hueOf(M,v)}"><h2><span>${esc(M.nodes[v].title||'Untitled')}${M.nodes[v].priority?' ★':''}</span>${pct(v)}</h2>${ST.ch[v].map(a=>`<div class="pr-asp"><h3><span>${esc(M.nodes[a].title||'Untitled')}${M.nodes[a].priority?' ★':''}</span>${pct(a)}</h3>${ST.ch[a].map(g=>`<div class="pr-goal">${rows(g,0)}</div>`).join('')}</div>`).join('')}</section>`).join('')}</div>`;
 }
 /* Built on beforeprint, so the browser's own Ctrl+P gives the same result. The page title becomes the suggested PDF name. */
-let titleBeforePrint=null;
-addEventListener('beforeprint',()=>{ finishEdit(true); $('#printSheet').innerHTML=printSheet(); titleBeforePrint??=document.title; document.title=`circle-${M.year}`; });
-addEventListener('afterprint',()=>{ $('#printSheet').innerHTML=''; if(titleBeforePrint!==null){ document.title=titleBeforePrint; titleBeforePrint=null; } });
+let titleBeforePrint=null, printMode='map';
+function printAs(mode){ closeMenu(); printMode=mode; window.print(); }
+addEventListener('beforeprint',()=>{ finishEdit(true); $('#printSheet').innerHTML=printSheet(printMode); titleBeforePrint??=document.title; document.title=`circle-${M.year}${printMode==='map'?'':'-checklist'}`; });
+addEventListener('afterprint',()=>{ printMode='map'; $('#printSheet').innerHTML=''; if(titleBeforePrint!==null){ document.title=titleBeforePrint; titleBeforePrint=null; } });
 
 /* ================= menus, modals, toasts ================= */
 let menuEl=null;
@@ -1336,10 +1377,12 @@ $('#mapBtn').onclick=e=>{
 $('#btnFile').onclick=e=>openMenu(e.currentTarget,`
   <button data-f="imp"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13V4M6.5 7.5L10 4l3.5 3.5"/><path d="M4 13.5V16h12v-2.5"/></svg>Import .drawio or backup…</button><hr>
   <button data-f="print"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7V3h8v4M6 14H3.5V7h13v7H14"/><path d="M6 11.5h8V17H6z"/></svg>Print or save as PDF…</button>
+  <button data-f="list"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5.5H17M9.5 14.5H17M3 5.5l1.6 1.6L7.5 4M3 14.5l1.6 1.6 2.9-3.1"/></svg>Print goal checklist…</button>
   <button data-f="svg"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10" cy="10" r="6.5"/><circle cx="10" cy="10" r="2.5"/></svg>Export poster (.svg)</button>
   <button data-f="json"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M7 4c-2 0-2 1.5-2 3s-1 3-2 3c1 0 2 1.5 2 3s0 3 2 3M13 4c2 0 2 1.5 2 3s1 3 2 3c-1 0-2 1.5-2 3s0 3-2 3"/></svg>Export backup (.json)</button>`,mn=>{
   mn.querySelector('[data-f=imp]').onclick=()=>{ closeMenu(); $('#fileIn').click(); };
-  mn.querySelector('[data-f=print]').onclick=()=>{ closeMenu(); window.print(); };
+  mn.querySelector('[data-f=print]').onclick=()=>printAs('map');
+  mn.querySelector('[data-f=list]').onclick=()=>printAs('list');
   mn.querySelector('[data-f=svg]').onclick=()=>{ closeMenu(); offerFile(`circle-${M.year}.svg`,posterSVG()); };
   mn.querySelector('[data-f=json]').onclick=()=>{ closeMenu(); offerFile(`circle-${M.year}.json`,JSON.stringify(M,null,2)); };
 });
